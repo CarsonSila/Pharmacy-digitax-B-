@@ -441,10 +441,12 @@
                 <th class="p-3">Invoice #</th>
                 <th class="p-3">Supplier Name</th>
                 <th class="p-3">Invoice Date</th>
-                <th class="p-3 text-right">Total Amount</th>
+                <th class="p-3 text-right">Excl. VAT</th>
+                <th class="p-3 text-right">VAT (Tax)</th>
+                <th class="p-3 text-right">Total Incl. VAT</th>
                 <th class="p-3 text-center">Status</th>
                 <th class="p-3">Received By</th>
-                <th class="p-3 text-center">Items Count</th>
+                <th class="p-3 text-center">Items</th>
               </tr>
             </thead>
             <tbody id="invoices-table-body" class="divide-y divide-slate-100 font-medium">
@@ -903,40 +905,60 @@
   </div>
 
   <!-- ========================================================================= -->
-  <!-- MODAL: RECEIVE SUPPLIER INVOICE (GRN Inward Stock) -->
+  <!-- MODAL: RECEIVE SUPPLIER INVOICE (GRN Inward Stock + Tax & Discounts) -->
   <!-- ========================================================================= -->
   <div id="modal-receive-invoice" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-3 hidden">
-    <div class="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl border border-slate-200">
+    <div class="bg-white rounded-2xl max-w-5xl w-full max-h-[92vh] overflow-y-auto shadow-2xl border border-slate-200">
       <div class="bg-emerald-700 text-white p-4 flex items-center justify-between sticky top-0 z-10">
         <h3 class="font-bold text-sm flex items-center gap-2">
           <i class="fa-solid fa-truck-ramp-box"></i>
-          <span>Receive Delivery & Supplier Invoice (Stock Inward)</span>
+          <span>Receive Delivery &amp; Supplier Tax Invoice (Stock Inward)</span>
         </h3>
-        <button class="close-modal text-white/80 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+        <button type="button" class="close-modal text-white/80 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
       </div>
       <form id="form-receive-invoice" class="p-4 space-y-3 text-xs">
-        <div class="grid grid-cols-3 gap-2">
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
           <div>
             <label class="block font-bold text-slate-600 mb-1">Supplier *</label>
             <select id="inv-supplier-select" required class="w-full p-2 border border-slate-300 rounded bg-white font-bold"></select>
           </div>
           <div>
             <label class="block font-bold text-slate-600 mb-1">Supplier Invoice # *</label>
-            <input type="text" id="inv-number" required placeholder="e.g. HAR-2026-991" class="w-full p-2 border border-slate-300 rounded font-mono">
+            <input type="text" id="inv-number" required placeholder="e.g. INVHL0485856" class="w-full p-2 border border-slate-300 rounded font-mono">
           </div>
           <div>
             <label class="block font-bold text-slate-600 mb-1">Invoice Date</label>
             <input type="date" id="inv-date" class="w-full p-2 border border-slate-300 rounded">
           </div>
+          <div>
+            <label class="block font-bold text-slate-600 mb-1">Payment Status</label>
+            <select id="inv-payment-status" class="w-full p-2 border border-slate-300 rounded bg-white font-bold">
+              <option value="PAID">PAID (Cash / Bank)</option>
+              <option value="PENDING">PENDING (Credit / Net)</option>
+              <option value="PARTIAL">PARTIAL</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 bg-emerald-50/70 border border-emerald-200 rounded-xl px-3 py-2">
+          <div class="text-[11px] text-emerald-900">
+            <span class="font-bold"><i class="fa-solid fa-receipt mr-1"></i>Tax &amp; Trade Discount Support:</span>
+            VAT % auto-loads per product (0% Exempt drugs vs 16% VAT items) &mdash; adjust <strong>VAT %</strong>, <strong>VAT (KES)</strong>, or <strong>Disc %</strong> per line to match your supplier invoice.
+          </div>
+          <div class="flex items-center gap-1.5">
+            <span class="text-[10px] font-bold text-slate-600">Set all lines VAT:</span>
+            <button type="button" onclick="applyAllLinesVatRate(0)" class="px-2 py-0.5 bg-white border border-slate-300 hover:bg-slate-100 rounded text-[10px] font-bold text-slate-700">0% Exempt</button>
+            <button type="button" onclick="applyAllLinesVatRate(16)" class="px-2 py-0.5 bg-white border border-amber-300 hover:bg-amber-50 rounded text-[10px] font-bold text-amber-800">16% VAT</button>
+          </div>
         </div>
 
         <!-- Line Items -->
-        <div class="pt-2">
+        <div class="pt-1">
           <div class="flex items-center justify-between mb-1.5">
-            <span class="font-bold text-slate-700 uppercase text-[10px]">Delivered Medications & Batches</span>
-            <button type="button" id="btn-add-invoice-line" class="text-emerald-700 hover:text-emerald-800 font-bold flex items-center space-x-1">
+            <span class="font-bold text-slate-700 uppercase text-[10px]">Delivered Medications, Batches, Discounts &amp; VAT</span>
+            <button type="button" id="btn-add-invoice-line" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 px-2.5 py-1 rounded-lg border border-emerald-200 font-bold flex items-center space-x-1 transition">
               <i class="fa-solid fa-plus-circle"></i>
-              <span>+ Add Line Item</span>
+              <span>Add Line Item</span>
             </button>
           </div>
           <div id="invoice-lines-container" class="space-y-2">
@@ -944,16 +966,77 @@
           </div>
         </div>
 
-        <div class="p-3 bg-slate-50 rounded-xl border border-slate-200 flex items-center justify-between">
-          <span class="font-bold text-slate-700">Total Invoice Amount (KES):</span>
-          <span id="invoice-total-display" class="text-base font-black text-emerald-700 font-mono">KES 0.00</span>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
+          <div>
+            <label class="block font-bold text-slate-600 mb-1">Invoice Notes / eTIMS CU Ref (Optional)</label>
+            <input type="text" id="inv-notes" placeholder="e.g. TIMS/CU Serial, Delivery Note #, Bonus info" class="w-full p-2 border border-slate-300 rounded">
+          </div>
+          <div class="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-1">
+            <div class="flex justify-between text-[11px] text-slate-600">
+              <span>Subtotal (Excl. VAT):</span>
+              <span id="invoice-excl-vat-display" class="font-mono font-bold text-slate-800">KES 0.00</span>
+            </div>
+            <div class="flex justify-between text-[11px] text-slate-600">
+              <span>Total Discount Saved:</span>
+              <span id="invoice-discount-display" class="font-mono font-bold text-amber-700">KES 0.00</span>
+            </div>
+            <div class="flex justify-between text-[11px] text-slate-600">
+              <span>Total VAT (Tax Implied):</span>
+              <span id="invoice-vat-display" class="font-mono font-bold text-rose-700">KES 0.00</span>
+            </div>
+            <div class="flex justify-between items-center pt-1.5 mt-1 border-t border-slate-200">
+              <span class="font-bold text-slate-800">Grand Total (Incl. VAT):</span>
+              <span id="invoice-total-display" class="text-base font-black text-emerald-700 font-mono">KES 0.00</span>
+            </div>
+          </div>
         </div>
 
         <div class="pt-2 flex justify-end space-x-2">
           <button type="button" class="close-modal px-3 py-1.5 bg-slate-100 hover:bg-slate-200 rounded font-bold">Cancel</button>
-          <button type="submit" class="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded font-bold shadow">Submit & Update Stock</button>
+          <button type="submit" class="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded font-bold shadow">Submit &amp; Update Stock</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- MODAL: SUPPLIER INVOICE DETAIL BREAKDOWN -->
+  <!-- ========================================================================= -->
+  <div id="modal-invoice-detail" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-3 hidden">
+    <div class="bg-white rounded-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto shadow-2xl border border-slate-200">
+      <div class="bg-slate-800 text-white p-4 flex items-center justify-between sticky top-0 z-10">
+        <div>
+          <h3 class="font-bold text-sm flex items-center gap-2">
+            <i class="fa-solid fa-file-invoice-dollar text-emerald-400"></i>
+            <span id="detail-inv-title">Supplier Tax Invoice</span>
+          </h3>
+          <p id="detail-inv-subtitle" class="text-[11px] text-slate-300 mt-0.5">--</p>
+        </div>
+        <button type="button" class="close-modal text-white/80 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="p-4 space-y-3 text-xs">
+        <div class="overflow-x-auto border border-slate-200 rounded-xl">
+          <table class="w-full text-left text-[11px] border-collapse">
+            <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase text-[10px]">
+              <tr>
+                <th class="p-2.5">Medication</th>
+                <th class="p-2.5">Batch / Expiry</th>
+                <th class="p-2.5 text-right">Stock Added</th>
+                <th class="p-2.5 text-right">Trade Price</th>
+                <th class="p-2.5 text-right">Disc %</th>
+                <th class="p-2.5 text-right">Excl. VAT</th>
+                <th class="p-2.5 text-right">VAT</th>
+                <th class="p-2.5 text-right">Total</th>
+              </tr>
+            </thead>
+            <tbody id="detail-inv-items-body" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-slate-50 p-3 rounded-xl border border-slate-200">
+          <div id="detail-inv-notes" class="text-[11px] text-slate-500"></div>
+          <div id="detail-inv-totals" class="text-right space-y-0.5 font-mono text-[11px]"></div>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -2354,26 +2437,96 @@
         // Load Invoices
         const invRes = await fetch("/api/v1/suppliers/invoices");
         const invoices = await invRes.json();
+        window.allSupplierInvoices = invoices;
         const invBody = document.getElementById("invoices-table-body");
         invBody.innerHTML = "";
         
+        if (!invoices.length) {
+          invBody.innerHTML = '<tr><td colspan="9" class="p-6 text-center text-slate-400">No supplier invoices recorded yet. Click "+ Receive Stock (Invoice)" to record a delivery.</td></tr>';
+        }
+
         invoices.forEach(inv => {
+          const exclVat = (inv.subtotalExclVat != null ? inv.subtotalExclVat : inv.totalAmount || 0);
+          const vatAmt = (inv.vatAmount != null ? inv.vatAmount : 0);
+          const totalAmt = (inv.totalAmount != null ? inv.totalAmount : 0);
+          const statusColor = inv.paymentStatus === 'PAID'
+            ? 'bg-emerald-100 text-emerald-800'
+            : (inv.paymentStatus === 'PENDING' ? 'bg-amber-100 text-amber-800' : 'bg-blue-100 text-blue-800');
+
           const tr = document.createElement("tr");
-          tr.className = "hover:bg-slate-50";
+          tr.className = "hover:bg-slate-50 cursor-pointer";
+          tr.onclick = () => openInvoiceDetailModal(inv.invoiceId);
           tr.innerHTML = `
             <td class="p-3 font-mono font-bold text-emerald-700">${inv.invoiceNumber}</td>
             <td class="p-3 font-bold text-slate-800">${inv.supplier ? inv.supplier.name : '-'}</td>
             <td class="p-3 text-slate-600">${inv.invoiceDate}</td>
-            <td class="p-3 text-right font-mono font-bold text-slate-800">KES ${inv.totalAmount.toFixed(2)}</td>
-            <td class="p-3 text-center"><span class="bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded text-[10px] font-bold">${inv.paymentStatus || 'PAID'}</span></td>
+            <td class="p-3 text-right font-mono text-slate-700">KES ${Number(exclVat).toFixed(2)}</td>
+            <td class="p-3 text-right font-mono ${vatAmt > 0 ? 'text-rose-700 font-bold' : 'text-slate-400'}">KES ${Number(vatAmt).toFixed(2)}</td>
+            <td class="p-3 text-right font-mono font-bold text-slate-900">KES ${Number(totalAmt).toFixed(2)}</td>
+            <td class="p-3 text-center"><span class="${statusColor} px-2 py-0.5 rounded text-[10px] font-bold">${inv.paymentStatus || 'PAID'}</span></td>
             <td class="p-3 text-slate-600">${inv.receivedBy || '-'}</td>
-            <td class="p-3 text-center font-bold">${inv.items ? inv.items.length : 0} items</td>
+            <td class="p-3 text-center">
+              <button type="button" class="px-2 py-0.5 bg-slate-100 hover:bg-emerald-100 text-slate-700 hover:text-emerald-800 rounded text-[10px] font-bold">
+                ${inv.items ? inv.items.length : 0} items <i class="fa-solid fa-eye ml-1"></i>
+              </button>
+            </td>
           `;
           invBody.appendChild(tr);
         });
       } catch (e) {
         console.error("Failed to load suppliers data", e);
       }
+    }
+
+    function openInvoiceDetailModal(invoiceId) {
+      const inv = (window.allSupplierInvoices || []).find(i => i.invoiceId === invoiceId);
+      if (!inv) return;
+
+      document.getElementById("detail-inv-title").textContent = `Supplier Invoice #${inv.invoiceNumber}`;
+      const supPin = inv.supplier && inv.supplier.kraPin ? ` · KRA PIN: ${inv.supplier.kraPin}` : '';
+      document.getElementById("detail-inv-subtitle").textContent =
+        `${inv.supplier ? inv.supplier.name : '-'}${supPin} · Date: ${inv.invoiceDate} · Status: ${inv.paymentStatus || 'PAID'} · Received by ${inv.receivedBy || '-'}`;
+
+      const tbody = document.getElementById("detail-inv-items-body");
+      tbody.innerHTML = "";
+      (inv.items || []).forEach(it => {
+        const packSize = it.packSize || 1;
+        const packs = packSize > 1 ? Math.floor((it.quantityReceived || 0) / packSize) : (it.quantityReceived || 0);
+        const qtyLabel = packSize > 1 ? `${packs} Packs (${it.quantityReceived} pcs)` : `${it.quantityReceived} pcs`;
+        const trade = it.tradePrice != null ? it.tradePrice : it.unitCost;
+        const disc = it.discountPercent != null ? it.discountPercent : 0;
+        const excl = it.exclVatAmount != null ? it.exclVatAmount : it.totalCost;
+        const vRate = it.vatRate != null ? it.vatRate : 0;
+        const vAmt = it.vatAmount != null ? it.vatAmount : 0;
+        const total = it.totalCost != null ? it.totalCost : 0;
+
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td class="p-2.5 font-bold text-slate-800">${it.product ? it.product.brandName : '-'}</td>
+          <td class="p-2.5 text-slate-600 font-mono text-[10px]">${it.batchNumber}<br><span class="text-slate-400">Exp: ${it.expiryDate}</span></td>
+          <td class="p-2.5 text-right font-mono">${qtyLabel}</td>
+          <td class="p-2.5 text-right font-mono">KES ${Number(trade || 0).toFixed(2)}</td>
+          <td class="p-2.5 text-right font-mono ${disc > 0 ? 'text-amber-700 font-bold' : 'text-slate-400'}">${Number(disc).toFixed(1)}%</td>
+          <td class="p-2.5 text-right font-mono">KES ${Number(excl || 0).toFixed(2)}</td>
+          <td class="p-2.5 text-right font-mono ${vAmt > 0 ? 'text-rose-700 font-bold' : 'text-slate-400'}">${Number(vRate).toFixed(0)}% (KES ${Number(vAmt).toFixed(2)})</td>
+          <td class="p-2.5 text-right font-mono font-bold text-emerald-800">KES ${Number(total).toFixed(2)}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      document.getElementById("detail-inv-notes").textContent = inv.notes ? `Notes / Ref: ${inv.notes}` : 'No extra notes recorded.';
+      const exclSub = inv.subtotalExclVat != null ? inv.subtotalExclVat : inv.totalAmount;
+      const discTot = inv.discountAmount != null ? inv.discountAmount : 0;
+      const vatTot = inv.vatAmount != null ? inv.vatAmount : 0;
+      const grandTot = inv.totalAmount != null ? inv.totalAmount : 0;
+      document.getElementById("detail-inv-totals").innerHTML = `
+        <div class="text-slate-600">Excl. VAT: <strong class="text-slate-800">KES ${Number(exclSub || 0).toFixed(2)}</strong></div>
+        <div class="text-amber-700">Discount: <strong>KES ${Number(discTot || 0).toFixed(2)}</strong></div>
+        <div class="text-rose-700">VAT Total: <strong>KES ${Number(vatTot || 0).toFixed(2)}</strong></div>
+        <div class="text-emerald-800 text-sm font-black">Grand Total: KES ${Number(grandTot || 0).toFixed(2)}</div>
+      `;
+
+      document.getElementById("modal-invoice-detail").classList.remove("hidden");
     }
 
     document.getElementById("subtab-invoices").addEventListener("click", () => {
@@ -2438,6 +2591,8 @@
 
       document.getElementById("inv-date").value = new Date().toISOString().split("T")[0];
       document.getElementById("inv-number").value = "INV-" + Date.now().toString().slice(-6);
+      document.getElementById("inv-payment-status").value = "PAID";
+      document.getElementById("inv-notes").value = "";
 
       // Add one default row
       const container = document.getElementById("invoice-lines-container");
@@ -2449,10 +2604,97 @@
 
     document.getElementById("btn-add-invoice-line").addEventListener("click", addInvoiceLine);
 
+    window.applyAllLinesVatRate = function(rate) {
+      document.querySelectorAll(".inv-line-row").forEach(row => {
+        row.querySelector(".line-vat-rate").value = rate;
+        row.dataset.manualVat = "false";
+        recalcInvoiceRow(row);
+      });
+      updateInvoiceTotal();
+    };
+
+    function getInvoiceLineProduct(prodId) {
+      return allProducts.find(p => p.productId === parseInt(prodId));
+    }
+
+    function syncInvoiceRowFromProduct(row, resetPricesAndVat) {
+      const prod = getInvoiceLineProduct(row.querySelector(".line-prod-id").value);
+      if (!prod) return;
+      const packSize = (prod.packSize && prod.packSize > 0) ? prod.packSize : 1;
+      const modeSelect = row.querySelector(".line-unit-mode");
+      const packOpt = modeSelect.querySelector('option[value="W"]');
+      packOpt.textContent = packSize > 1 ? `Whole (${packSize}s)` : `Unit (1s)`;
+
+      if (resetPricesAndVat) {
+        modeSelect.value = "W";
+        const vatRate = (prod.taxClassification && prod.taxClassification.taxRate != null)
+          ? prod.taxClassification.taxRate
+          : 0;
+        row.querySelector(".line-vat-rate").value = vatRate;
+        row.dataset.manualVat = "false";
+        const defaultCost = (prod.costPrice != null ? prod.costPrice : 0);
+        row.querySelector(".line-trade-price").value = Number(defaultCost).toFixed(2);
+      } else {
+        const isWhole = modeSelect.value === "W";
+        const defaultCost = isWhole
+          ? (prod.costPrice != null ? prod.costPrice : 0)
+          : (prod.pieceCostPrice != null ? prod.pieceCostPrice : ((prod.costPrice || 0) / packSize));
+        row.querySelector(".line-trade-price").value = Number(defaultCost).toFixed(2);
+      }
+
+      recalcInvoiceRow(row);
+      updateInvoiceTotal();
+    }
+
+    function recalcInvoiceRow(row) {
+      const prod = getInvoiceLineProduct(row.querySelector(".line-prod-id").value);
+      const packSize = (prod && prod.packSize && prod.packSize > 0) ? prod.packSize : 1;
+      const isWhole = row.querySelector(".line-unit-mode").value === "W";
+      const effectivePack = isWhole ? packSize : 1;
+
+      const qty = parseFloat(row.querySelector(".line-qty").value) || 0;
+      const tradePrice = parseFloat(row.querySelector(".line-trade-price").value) || 0;
+      let discPct = parseFloat(row.querySelector(".line-disc-pct").value) || 0;
+      if (discPct < 0) discPct = 0;
+      if (discPct > 100) discPct = 100;
+
+      const netUnit = tradePrice * (1 - (discPct / 100));
+      const grossTotal = qty * tradePrice;
+      const exclVat = qty * netUnit;
+      const discSaved = Math.max(0, grossTotal - exclVat);
+
+      let vatRate = parseFloat(row.querySelector(".line-vat-rate").value) || 0;
+      if (vatRate < 0) vatRate = 0;
+
+      const vatAmtInput = row.querySelector(".line-vat-amt");
+      let vatAmt;
+      if (row.dataset.manualVat === "true") {
+        vatAmt = parseFloat(vatAmtInput.value) || 0;
+      } else {
+        vatAmt = exclVat * (vatRate / 100);
+        vatAmtInput.value = vatAmt.toFixed(2);
+      }
+
+      const lineTotal = exclVat + vatAmt;
+      const totalPieces = Math.round(qty * effectivePack);
+
+      row.querySelector(".line-stock-preview").textContent = `+${totalPieces} pcs`;
+      row.querySelector(".line-excl-display").textContent = `Excl: ${exclVat.toFixed(2)}`;
+      row.querySelector(".line-total-display").textContent = `KES ${lineTotal.toFixed(2)}`;
+
+      row.dataset.exclVat = exclVat.toFixed(2);
+      row.dataset.discSaved = discSaved.toFixed(2);
+      row.dataset.vatAmt = vatAmt.toFixed(2);
+      row.dataset.lineTotal = lineTotal.toFixed(2);
+      row.dataset.effectivePack = String(effectivePack);
+      row.dataset.netUnit = netUnit.toFixed(2);
+    }
+
     function addInvoiceLine() {
       const container = document.getElementById("invoice-lines-container");
       const row = document.createElement("div");
-      row.className = "inv-line-row p-2.5 bg-slate-50 border border-slate-200 rounded-xl grid grid-cols-6 gap-2 items-center";
+      row.className = "inv-line-row p-2.5 bg-slate-50 border border-slate-200 rounded-xl space-y-2";
+      row.dataset.manualVat = "false";
 
       let prodOptions = allProducts.map(p => `<option value="${p.productId}">${p.brandName}</option>`).join("");
       const expiryDefault = new Date();
@@ -2460,43 +2702,119 @@
       const expStr = expiryDefault.toISOString().split("T")[0];
 
       row.innerHTML = `
-        <div class="col-span-2">
-          <label class="block text-[10px] text-slate-500 mb-0.5">Medication</label>
-          <select class="line-prod-id w-full p-1.5 border border-slate-300 rounded bg-white text-xs font-bold">${prodOptions}</select>
+        <div class="grid grid-cols-12 gap-2 items-end">
+          <div class="col-span-12 sm:col-span-4">
+            <label class="block text-[10px] font-bold text-slate-500 mb-0.5">Medication</label>
+            <select class="line-prod-id w-full p-1.5 border border-slate-300 rounded bg-white text-xs font-bold">${prodOptions}</select>
+          </div>
+          <div class="col-span-6 sm:col-span-2">
+            <label class="block text-[10px] font-bold text-slate-500 mb-0.5">Batch #</label>
+            <input type="text" value="BCH-${Date.now().toString().slice(-4)}" class="line-batch-no w-full p-1.5 border border-slate-300 rounded text-xs font-mono">
+          </div>
+          <div class="col-span-6 sm:col-span-2">
+            <label class="block text-[10px] font-bold text-slate-500 mb-0.5">Expiry Date</label>
+            <input type="date" value="${expStr}" class="line-expiry w-full p-1.5 border border-slate-300 rounded text-xs">
+          </div>
+          <div class="col-span-6 sm:col-span-2">
+            <label class="block text-[10px] font-bold text-slate-500 mb-0.5">Receive Unit</label>
+            <select class="line-unit-mode w-full p-1.5 border border-slate-300 rounded bg-white text-xs font-bold">
+              <option value="W">Whole</option>
+              <option value="P">Piece (1s)</option>
+            </select>
+          </div>
+          <div class="col-span-5 sm:col-span-1">
+            <label class="block text-[10px] font-bold text-slate-500 mb-0.5 flex justify-between">
+              <span>Qty</span>
+              <span class="line-stock-preview text-emerald-700 font-mono"></span>
+            </label>
+            <input type="number" min="1" value="5" class="line-qty w-full p-1.5 border border-slate-300 rounded text-xs font-bold font-mono">
+          </div>
+          <div class="col-span-1 text-right">
+            <button type="button" class="btn-remove-inv-line px-2 py-1.5 text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded" title="Remove Line">
+              <i class="fa-solid fa-trash-can"></i>
+            </button>
+          </div>
         </div>
-        <div>
-          <label class="block text-[10px] text-slate-500 mb-0.5">Batch #</label>
-          <input type="text" value="BCH-${Date.now().toString().slice(-4)}" class="line-batch-no w-full p-1.5 border border-slate-300 rounded text-xs font-mono">
-        </div>
-        <div>
-          <label class="block text-[10px] text-slate-500 mb-0.5">Expiry Date</label>
-          <input type="date" value="${expStr}" class="line-expiry w-full p-1.5 border border-slate-300 rounded text-xs">
-        </div>
-        <div>
-          <label class="block text-[10px] text-slate-500 mb-0.5">Qty</label>
-          <input type="number" min="1" value="100" class="line-qty w-full p-1.5 border border-slate-300 rounded text-xs font-bold font-mono">
-        </div>
-        <div class="relative">
-          <label class="block text-[10px] text-slate-500 mb-0.5">Cost/Unit</label>
-          <input type="number" step="0.01" value="10.00" class="line-cost w-full p-1.5 border border-slate-300 rounded text-xs font-mono">
+        <div class="grid grid-cols-2 sm:grid-cols-6 gap-2 items-center pt-1 border-t border-slate-200/70">
+          <div>
+            <label class="block text-[10px] text-slate-500 mb-0.5">Trade Price (KES)</label>
+            <input type="number" step="0.01" min="0" value="0.00" class="line-trade-price w-full p-1.5 border border-slate-300 rounded text-xs font-mono bg-white">
+          </div>
+          <div>
+            <label class="block text-[10px] text-slate-500 mb-0.5">Disc % <span class="text-slate-400">(100=Bonus)</span></label>
+            <input type="number" step="0.1" min="0" max="100" value="0" class="line-disc-pct w-full p-1.5 border border-slate-300 rounded text-xs font-mono bg-white">
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold text-emerald-800 mb-0.5">VAT / Tax %</label>
+            <input type="number" step="0.5" min="0" max="100" value="0" class="line-vat-rate w-full p-1.5 border border-emerald-300 rounded text-xs font-mono font-bold bg-white">
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold text-rose-700 mb-0.5">VAT Amount (KES)</label>
+            <input type="number" step="0.01" min="0" value="0.00" class="line-vat-amt w-full p-1.5 border border-rose-200 rounded text-xs font-mono font-bold text-rose-700 bg-white" title="Auto-calculated from VAT % or type exact tax from invoice">
+          </div>
+          <div class="col-span-2 text-right font-mono">
+            <div class="line-excl-display text-[10px] text-slate-500">Excl: 0.00</div>
+            <div class="line-total-display text-xs font-black text-emerald-800">KES 0.00</div>
+          </div>
         </div>
       `;
       container.appendChild(row);
-      updateInvoiceTotal();
 
-      row.querySelectorAll("input").forEach(inp => {
-        inp.addEventListener("input", updateInvoiceTotal);
+      row.querySelector(".line-prod-id").addEventListener("change", () => syncInvoiceRowFromProduct(row, true));
+      row.querySelector(".line-unit-mode").addEventListener("change", () => syncInvoiceRowFromProduct(row, false));
+
+      [".line-qty", ".line-trade-price", ".line-disc-pct"].forEach(sel => {
+        row.querySelector(sel).addEventListener("input", () => {
+          row.dataset.manualVat = "false";
+          recalcInvoiceRow(row);
+          updateInvoiceTotal();
+        });
       });
+
+      row.querySelector(".line-vat-rate").addEventListener("input", () => {
+        row.dataset.manualVat = "false";
+        recalcInvoiceRow(row);
+        updateInvoiceTotal();
+      });
+
+      row.querySelector(".line-vat-amt").addEventListener("input", () => {
+        row.dataset.manualVat = "true";
+        const excl = parseFloat(row.dataset.exclVat) || 0;
+        const vatAmt = parseFloat(row.querySelector(".line-vat-amt").value) || 0;
+        if (excl > 0) {
+          row.querySelector(".line-vat-rate").value = ((vatAmt / excl) * 100).toFixed(1);
+        }
+        recalcInvoiceRow(row);
+        updateInvoiceTotal();
+      });
+
+      row.querySelector(".btn-remove-inv-line").addEventListener("click", () => {
+        if (document.querySelectorAll(".inv-line-row").length <= 1) {
+          alert("An invoice must have at least one line item.");
+          return;
+        }
+        row.remove();
+        updateInvoiceTotal();
+      });
+
+      syncInvoiceRowFromProduct(row, true);
     }
 
     function updateInvoiceTotal() {
-      let total = 0;
+      let exclTotal = 0;
+      let discTotal = 0;
+      let vatTotal = 0;
+      let grandTotal = 0;
       document.querySelectorAll(".inv-line-row").forEach(row => {
-        const qty = parseFloat(row.querySelector(".line-qty").value) || 0;
-        const cost = parseFloat(row.querySelector(".line-cost").value) || 0;
-        total += (qty * cost);
+        exclTotal += parseFloat(row.dataset.exclVat) || 0;
+        discTotal += parseFloat(row.dataset.discSaved) || 0;
+        vatTotal += parseFloat(row.dataset.vatAmt) || 0;
+        grandTotal += parseFloat(row.dataset.lineTotal) || 0;
       });
-      document.getElementById("invoice-total-display").textContent = `KES ${total.toFixed(2)}`;
+      document.getElementById("invoice-excl-vat-display").textContent = `KES ${exclTotal.toFixed(2)}`;
+      document.getElementById("invoice-discount-display").textContent = `KES ${discTotal.toFixed(2)}`;
+      document.getElementById("invoice-vat-display").textContent = `KES ${vatTotal.toFixed(2)}`;
+      document.getElementById("invoice-total-display").textContent = `KES ${grandTotal.toFixed(2)}`;
     }
 
     document.getElementById("form-receive-invoice").addEventListener("submit", async (e) => {
@@ -2504,16 +2822,34 @@
       const supplierId = parseInt(document.getElementById("inv-supplier-select").value);
       const invNumber = document.getElementById("inv-number").value.trim();
       const invDate = document.getElementById("inv-date").value;
+      const paymentStatus = document.getElementById("inv-payment-status").value;
+      const notes = document.getElementById("inv-notes").value.trim() || null;
 
       const items = [];
+      let subtotalExclVat = 0;
+      let discountAmount = 0;
+      let vatAmount = 0;
       let totalAmount = 0;
+
       document.querySelectorAll(".inv-line-row").forEach(row => {
+        recalcInvoiceRow(row);
         const prodId = parseInt(row.querySelector(".line-prod-id").value);
         const batchNo = row.querySelector(".line-batch-no").value.trim();
         const expDate = row.querySelector(".line-expiry").value;
-        const qty = parseInt(row.querySelector(".line-qty").value);
-        const unitCost = parseFloat(row.querySelector(".line-cost").value);
-        const lineTotal = qty * unitCost;
+        const qty = parseInt(row.querySelector(".line-qty").value) || 0;
+        const packSize = parseInt(row.dataset.effectivePack) || 1;
+        const tradePrice = parseFloat(row.querySelector(".line-trade-price").value) || 0;
+        const discPct = parseFloat(row.querySelector(".line-disc-pct").value) || 0;
+        const netUnit = parseFloat(row.dataset.netUnit) || 0;
+        const lineExcl = parseFloat(row.dataset.exclVat) || 0;
+        const lineDisc = parseFloat(row.dataset.discSaved) || 0;
+        const vatRate = parseFloat(row.querySelector(".line-vat-rate").value) || 0;
+        const lineVat = parseFloat(row.dataset.vatAmt) || 0;
+        const lineTotal = parseFloat(row.dataset.lineTotal) || 0;
+
+        subtotalExclVat += lineExcl;
+        discountAmount += lineDisc;
+        vatAmount += lineVat;
         totalAmount += lineTotal;
 
         items.push({
@@ -2521,7 +2857,13 @@
           batchNumber: batchNo,
           expiryDate: expDate,
           quantityReceived: qty,
-          unitCost: unitCost,
+          packSize: packSize,
+          tradePrice: tradePrice,
+          discountPercent: discPct,
+          unitCost: netUnit,
+          exclVatAmount: lineExcl,
+          vatRate: vatRate,
+          vatAmount: lineVat,
           totalCost: lineTotal
         });
       });
@@ -2530,8 +2872,13 @@
         supplierId: supplierId,
         invoiceNumber: invNumber,
         invoiceDate: invDate,
-        totalAmount: totalAmount,
+        subtotalExclVat: Number(subtotalExclVat.toFixed(2)),
+        discountAmount: Number(discountAmount.toFixed(2)),
+        vatAmount: Number(vatAmount.toFixed(2)),
+        totalAmount: Number(totalAmount.toFixed(2)),
+        paymentStatus: paymentStatus,
         receivedBy: currentUser.fullName,
+        notes: notes,
         items: items
       };
 
@@ -2543,10 +2890,13 @@
         });
 
         if (res.ok) {
-          alert("Supplier Invoice recorded and stock inventory updated!");
+          alert("Supplier Invoice (with tax & batch stock) recorded and inventory updated!");
           document.getElementById("modal-receive-invoice").classList.add("hidden");
           loadSuppliersView();
           loadProducts();
+        } else {
+          const errBody = await res.json().catch(() => ({}));
+          alert("Failed to submit invoice: " + (errBody.message || res.statusText));
         }
       } catch (err) {
         alert("Failed to submit invoice: " + err.message);

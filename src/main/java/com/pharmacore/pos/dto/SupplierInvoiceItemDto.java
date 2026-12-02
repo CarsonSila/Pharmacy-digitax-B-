@@ -19,7 +19,12 @@ public class SupplierInvoiceItemDto {
     private LocalDate expiryDate;
     private Integer quantityReceived;
     private Integer packSize;
+    private BigDecimal tradePrice;
+    private BigDecimal discountPercent;
     private BigDecimal unitCost;
+    private BigDecimal exclVatAmount;
+    private BigDecimal vatRate;
+    private BigDecimal vatAmount;
     private BigDecimal totalCost;
 }
 

@@ -9,6 +9,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/v1/suppliers")
@@ -52,12 +53,12 @@ public class SupplierController {
     }
 
     @PostMapping("/invoices")
-    public ResponseEntity<SupplierInvoice> createInvoice(@RequestBody CreateSupplierInvoiceRequest request) {
+    public ResponseEntity<?> createInvoice(@RequestBody CreateSupplierInvoiceRequest request) {
         try {
             SupplierInvoice created = supplierService.createSupplierInvoice(request);
             return ResponseEntity.ok(created);
         } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().build();
+            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
         }
     }
 }

@@ -33,6 +33,18 @@ public class SupplierInvoice {
     @Column(name = "invoice_date", nullable = false)
     private LocalDate invoiceDate;
 
+    @Column(name = "subtotal_excl_vat", precision = 12, scale = 2)
+    @Builder.Default
+    private BigDecimal subtotalExclVat = BigDecimal.ZERO;
+
+    @Column(name = "discount_amount", precision = 12, scale = 2)
+    @Builder.Default
+    private BigDecimal discountAmount = BigDecimal.ZERO;
+
+    @Column(name = "vat_amount", precision = 12, scale = 2)
+    @Builder.Default
+    private BigDecimal vatAmount = BigDecimal.ZERO;
+
     @Column(name = "total_amount", nullable = false, precision = 12, scale = 2)
     private BigDecimal totalAmount;
 

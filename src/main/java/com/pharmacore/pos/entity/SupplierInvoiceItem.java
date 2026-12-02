@@ -45,10 +45,29 @@ public class SupplierInvoiceItem {
     @Builder.Default
     private Integer packSize = 1;
 
+    @Column(name = "trade_price", precision = 12, scale = 2)
+    private BigDecimal tradePrice;
+
+    @Column(name = "discount_percent", precision = 5, scale = 2)
+    @Builder.Default
+    private BigDecimal discountPercent = BigDecimal.ZERO;
+
     @Column(name = "unit_cost", nullable = false, precision = 12, scale = 2)
-    private BigDecimal unitCost;
+    private BigDecimal unitCost; // Net unit price after discount (Excl. VAT)
+
+    @Column(name = "excl_vat_amount", precision = 12, scale = 2)
+    @Builder.Default
+    private BigDecimal exclVatAmount = BigDecimal.ZERO;
+
+    @Column(name = "vat_rate", precision = 5, scale = 2)
+    @Builder.Default
+    private BigDecimal vatRate = BigDecimal.ZERO;
+
+    @Column(name = "vat_amount", precision = 12, scale = 2)
+    @Builder.Default
+    private BigDecimal vatAmount = BigDecimal.ZERO;
 
     @Column(name = "total_cost", nullable = false, precision = 12, scale = 2)
-    private BigDecimal totalCost;
+    private BigDecimal totalCost; // Total line amount Incl. VAT
 }
 

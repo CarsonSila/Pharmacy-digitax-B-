@@ -17,6 +17,9 @@ public class CreateSupplierInvoiceRequest {
     private Integer supplierId;
     private String invoiceNumber;
     private LocalDate invoiceDate;
+    private BigDecimal subtotalExclVat;
+    private BigDecimal discountAmount;
+    private BigDecimal vatAmount;
     private BigDecimal totalAmount;
     private String paymentStatus; // PAID, PENDING, PARTIAL
     private String receivedBy;
